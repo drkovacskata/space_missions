@@ -1,0 +1,304 @@
+---
+title: "space_missions"
+author: "Katalin Kovacs"
+format: html
+editor: visual
+editor_options: 
+  chunk_output_type: console
+---
+# 1. Setup
+
+```{r setup, echo=TRUE}
+# Display R code in the HTML document
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r packages}
+# Load required packages
+library(tidyverse)
+library(janitor)
+library(knitr)
+```
+
+# 2. # Houston, we have data!
+
+The astronaut dataset was obtained from the TidyTuesday project
+(July 14, 2020). The data are imported directly from GitHub
+to ensure reproducibility.
+
+```{r data-import}
+# Import the astronaut dataset
+astronauts <- readr::read_csv(
+  "https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2020/2020-07-14/astronauts.csv"
+)
+```
+
+# 3. Initial Data Inspection
+
+The structure, dimensions and descriptive summaries of the
+dataset are examined to understand the available variables
+and observations.
+
+```{r data-inspection}
+# Inspect the structure of the dataset
+glimpse(astronauts)
+
+# Examine the dimensions of the dataset
+dim(astronauts)
+
+# Summarise the variables
+summary(astronauts)
+```
+
+# 4. Data Quality Assessment
+
+## 4.1. Missing Values
+
+The number and percentage of missing values are calculated
+for each variable before data cleaning.
+
+```{r missing-values}
+# Count missing values in each variable
+colSums(is.na(astronauts))
+
+# Calculate the percentage of missing values
+colMeans(is.na(astronauts)) * 100
+```
+
+## 4.2. Duplicated and Repeated Observations
+
+The dataset is examined for duplicated rows and repeated
+astronaut records, as individual astronauts may have
+participated in multiple space missions.
+
+```{r duplicate-check}
+# Count completely duplicated rows
+sum(duplicated(astronauts))
+
+# Count unique astronaut names
+n_distinct(astronauts$name, na.rm = TRUE)
+
+# Count records per astronaut
+astronauts %>%
+  count(name, sort = TRUE) %>%
+  head(10)
+```
+
+## 4.3. Categorical Variables
+
+The original categories of sex and professional background
+are examined before recoding.
+
+```{r category-check}
+# Examine sex categories
+unique(astronauts$sex)
+
+# Examine professional background categories
+unique(astronauts$military_civilian)
+```
+
+## 4.4. Missing Identification Numbers
+
+Records with missing identification numbers are inspected
+before deciding whether they should be removed.
+
+```{r missing-identifiers}
+# Inspect rows with missing identification numbers
+astronauts %>%
+  filter(is.na(number)) %>%
+  print(width = Inf)
+```
+
+# 5. Data Cleaning and Preparation
+
+Since the dataset is relatively clean, only minor data
+preparation is needed. Variable names are standardised,
+and the main categorical variables are converted into factors.
+
+```{r data-cleaning}
+# Clean variable names and convert categorical variables
+astronauts_clean <- astronauts %>%
+  clean_names() %>%
+  mutate(
+    sex = factor(sex),
+    military_civilian = factor(military_civilian)
+  )
+```
+
+## 5.1. Preparing an Astronaut-Level Dataset
+
+As some astronauts participated in multiple missions,
+the original dataset contains repeated observations.
+An astronaut-level dataset is therefore needed for
+the analysis of individual career outcomes.
+
+```{r astronaut-id-check}
+# Count unique astronaut identification numbers
+n_distinct(astronauts_clean$number)
+
+# Count unique astronaut names
+n_distinct(astronauts_clean$name)
+
+# Check whether each identification number has one name
+astronauts_clean %>%
+  group_by(number) %>%
+  summarise(n_names = n_distinct(name)) %>%
+  filter(n_names > 1)
+```
+
+#The identification number 385 is associated with two different names. These records are inspected before creating the astronaut-level dataset.
+
+```{r id-inconsistency}
+# Inspect records with identification number 385
+astronauts_clean %>%
+  filter(number == 385) %>%
+  select(number, name, sex, year_of_birth,
+         nationality, mission_number, total_hrs_sum)
+# Check whether any name has multiple identification numbers
+astronauts_clean %>%
+  group_by(name) %>%
+  summarise(n_ids = n_distinct(number)) %>%
+  filter(n_ids > 1)
+```
+
+#The identification check revealed that two astronauts share the same ID number, while one name is associated with two different ID numbers. Therefore, both variables are used to identify individual astronauts. The dataset is reduced to one record per combination of identification number and name.
+
+```{r astronaut-level-data}
+# Create an astronaut-level dataset
+astronauts_individual <- astronauts_clean %>%
+  arrange(mission_number) %>%
+  distinct(number, name, .keep_all = TRUE) %>%
+  mutate(
+    age_at_selection = year_of_selection - year_of_birth
+  )
+
+# Check the dimensions of the new dataset
+dim(astronauts_individual)
+```
+
+# 6. Exploratory Data Analysis
+
+## 6.1. Descriptive Statistics
+
+Descriptive statistics are used to examine the demographic 
+characteristics and career outcomes of the astronauts before 
+conducting statistical analyses.
+
+```{r descriptive-statistics}
+# Examine the distribution of sex
+table(astronauts_individual$sex)
+
+# Examine the distribution of professional background
+table(astronauts_individual$military_civilian)
+
+# Summarise the main numerical variables
+astronauts_individual %>%
+  select(age_at_selection,
+         total_number_of_missions,
+         total_hrs_sum) %>%
+  summary()
+```
+The astronaut-level dataset contains 565 observations, including
+64 female and 501 male astronauts. Military backgrounds are
+more common (59.1%) than civilian backgrounds (40.9%).
+
+The mean age at selection is 34.33 years, ranging from 23
+to 60 years. On average, astronauts participated in 2.26
+missions.
+
+The mean total time spent in space is 2380.91 hours,
+while the median is considerably lower (668 hours),
+suggesting a positively skewed distribution.
+
+## 6.2. Distribution of Total Hours in Space
+
+A histogram is used to examine the distribution of total hours 
+spent in space and to identify potential skewness.
+
+```{r hours-distribution}
+# Plot the distribution of total hours in space
+ggplot(astronauts_individual, aes(x = total_hrs_sum)) +
+  geom_histogram(bins = 30, fill = "#53565B", color = "white") +
+  labs(
+    title = "Distribution of Total Hours in Space",
+    x = "Total hours in space",
+    y = "Number of astronauts"
+  ) +
+  theme_minimal()
+```
+
+# Plot the distribution of total hours in space
+ggplot(astronauts_individual, aes(x = total_hrs_sum)) +
+  geom_histogram(bins = 30, fill = spacegrey, color = "white") +
+  labs(
+    title = "Distribution of Total Hours in Space",
+    x = "Total hours in space",
+    y = "Number of astronauts"
+  ) +
+  theme_minimal()
+  
+## 6.3. Total Hours in Space by Sex
+
+A boxplot is used to explore differences in total hours 
+spent in space between male and female astronauts.
+
+```{r hours-by-sex}
+# Compare total hours in space by sex
+ggplot(astronauts_individual, 
+       aes(x = sex, y = total_hrs_sum, fill = sex)) +
+  geom_boxplot() +
+  scale_fill_manual(values = c(
+    "female" = "#663399",
+    "male" = "#4169E1"
+  )) +
+  labs(
+    title = "Total Hours in Space by Sex",
+    x = "Sex",
+    y = "Total hours in space"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+## 6.4. Total Hours in Space by Professional Background
+
+The total time spent in space is also compared between
+astronauts with military and civilian backgrounds.
+
+```{r hours-by-background}
+# Compare military and civilian astronauts
+ggplot(astronauts_individual,
+       aes(x = military_civilian, y = total_hrs_sum,
+           fill = military_civilian)) +
+  geom_boxplot() +
+  scale_fill_manual(values = c(
+    "civilian" = "#BFC5CE",
+    "military" = "#C1440E"
+  )) +
+  labs(
+    title = "Total Hours in Space by Professional Background",
+    x = "Professional background",
+    y = "Total hours in space"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+## 6.5. Age at Selection and Total Hours in Space
+
+A scatterplot is used to explore the relationship between
+age at selection and total time spent in space.
+
+```{r age-and-hours}
+# Is there a perfect age for liftoff?
+ggplot(astronauts_individual,
+       aes(x = age_at_selection, y = total_hrs_sum)) +
+  geom_point(color = "#53565B", alpha = 0.5) +
+  geom_smooth(method = "lm", color = "#C1440E") +
+  labs(
+    title = "Age at Selection and Total Hours in Space",
+    x = "Age at selection (years)",
+    y = "Total hours in space"
+  ) +
+  theme_minimal()
+```
