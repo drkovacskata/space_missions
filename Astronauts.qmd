@@ -20,11 +20,9 @@ library(janitor)
 library(knitr)
 ```
 
-# 2. # Houston, we have data!
+# 2. Import the dataset directly from the official TidyTuesday GitHub repository
 
-The astronaut dataset was obtained from the TidyTuesday project
-(July 14, 2020). The data are imported directly from GitHub
-to ensure reproducibility.
+The astronaut dataset comes from the TidyTuesday project (July 14, 2020) and is / imported directly from GitHub to guarantee reproducibility.
 
 ```{r data-import}
 # Import the astronaut dataset
@@ -35,9 +33,7 @@ astronauts <- readr::read_csv(
 
 # 3. Initial Data Inspection
 
-The structure, dimensions and descriptive summaries of the
-dataset are examined to understand the available variables
-and observations.
+The structure, dimensions, and summary statistics of the raw dataset are examined / to get an initial overview of the variables and their distributions.
 
 ```{r data-inspection}
 # Inspect the structure of the dataset
@@ -62,7 +58,7 @@ for each variable before data cleaning.
 colSums(is.na(astronauts))
 
 # Calculate the percentage of missing values
-colMeans(is.na(astronauts)) * 100
+round(colMeans(is.na(astronauts)) * 100, 2)
 ```
 
 ## 4.2. Duplicated and Repeated Observations
@@ -134,15 +130,16 @@ the analysis of individual career outcomes.
 
 ```{r astronaut-id-check}
 # Count unique astronaut identification numbers
-n_distinct(astronauts_clean$number)
+n_distinct(astronauts_clean$number,na.rm = TRUE)
 
 # Count unique astronaut names
-n_distinct(astronauts_clean$name)
+n_distinct(astronauts_clean$name, na.rm = TRUE)
 
 # Check whether each identification number has one name
 astronauts_clean %>%
+  filter(!is.na(number)) %>%
   group_by(number) %>%
-  summarise(n_names = n_distinct(name)) %>%
+  summarise(n_names = n_distinct(name, na.rm = TRUE), .groups = "drop") %>%
   filter(n_names > 1)
 ```
 
@@ -156,8 +153,9 @@ astronauts_clean %>%
          nationality, mission_number, total_hrs_sum)
 # Check whether any name has multiple identification numbers
 astronauts_clean %>%
+  filter(!is.na(name)) %>%
   group_by(name) %>%
-  summarise(n_ids = n_distinct(number)) %>%
+  summarise(n_ids = n_distinct(number, na.rm = TRUE), .groups = "drop") %>%
   filter(n_ids > 1)
 ```
 
@@ -166,7 +164,8 @@ astronauts_clean %>%
 ```{r astronaut-level-data}
 # Create an astronaut-level dataset
 astronauts_individual <- astronauts_clean %>%
-  arrange(mission_number) %>%
+  filter(!is.na(number) | !is.na(name)) %>%
+  arrange(desc(mission_number), desc(total_hrs_sum)) %>%
   distinct(number, name, .keep_all = TRUE) %>%
   mutate(
     age_at_selection = year_of_selection - year_of_birth
@@ -186,10 +185,10 @@ conducting statistical analyses.
 
 ```{r descriptive-statistics}
 # Examine the distribution of sex
-table(astronauts_individual$sex)
+table(astronauts_individual$sex, useNA = "ifany")
 
 # Examine the distribution of professional background
-table(astronauts_individual$military_civilian)
+table(astronauts_individual$military_civilian, useNA = "ifany")
 
 # Summarise the main numerical variables
 astronauts_individual %>%
@@ -228,14 +227,19 @@ ggplot(astronauts_individual, aes(x = total_hrs_sum)) +
 ```
 
 # Plot the distribution of total hours in space
-ggplot(astronauts_individual, aes(x = total_hrs_sum)) +
-  geom_histogram(bins = 30, fill = spacegrey, color = "white") +
+ggplot(astronauts_individual%>% filter(!is.na(sex)), aes(x = sex, y = total_hrs_sum, fill = sex)) +
+ geom_boxplot() +
+  scale_fill_manual(values = c(
+    "female" = "#663399",
+    "male" = "#4169E1"
+  )) +
   labs(
     title = "Distribution of Total Hours in Space",
     x = "Total hours in space",
     y = "Number of astronauts"
   ) +
-  theme_minimal()
+  theme_minimal() +
+  theme(legend.position = "none")
   
 ## 6.3. Total Hours in Space by Sex
 
@@ -244,7 +248,7 @@ spent in space between male and female astronauts.
 
 ```{r hours-by-sex}
 # Compare total hours in space by sex
-ggplot(astronauts_individual, 
+ggplot(astronauts_individual %>% filter(!is.na(sex)), 
        aes(x = sex, y = total_hrs_sum, fill = sex)) +
   geom_boxplot() +
   scale_fill_manual(values = c(
@@ -267,7 +271,7 @@ astronauts with military and civilian backgrounds.
 
 ```{r hours-by-background}
 # Compare military and civilian astronauts
-ggplot(astronauts_individual,
+ggplot(astronauts_individual%>% filter(!is.na(military_civilian)),
        aes(x = military_civilian, y = total_hrs_sum,
            fill = military_civilian)) +
   geom_boxplot() +
