@@ -121,7 +121,7 @@ astronauts_clean <- astronauts %>%
   )
 ```
 
-## 5.1. Preparing an Astronaut-Level Dataset
+## 5.1. Astronaut Identification
 
 As some astronauts participated in multiple missions,
 the original dataset contains repeated observations.
@@ -143,24 +143,67 @@ astronauts_clean %>%
   filter(n_names > 1)
 ```
 
-#The identification number 385 is associated with two different names. These records are inspected before creating the astronaut-level dataset.
-
+The identification number 385 is associated with two different names. These records are inspected before creating the astronaut-level dataset.
 ```{r id-inconsistency}
 # Inspect records with identification number 385
 astronauts_clean %>%
   filter(number == 385) %>%
   select(number, name, sex, year_of_birth,
          nationality, mission_number, total_hrs_sum)
+
 # Check whether any name has multiple identification numbers
 astronauts_clean %>%
   filter(!is.na(name)) %>%
   group_by(name) %>%
-  summarise(n_ids = n_distinct(number, na.rm = TRUE), .groups = "drop") %>%
+  summarise(n_ids = n_distinct(number, na.rm = TRUE),
+            .groups = "drop") %>%
   filter(n_ids > 1)
+# Inspect astronauts sharing the same name
+astronauts_clean %>%
+  filter(name == "Aleksandrov, Aleksandr") %>%
+  distinct(number, name, year_of_birth, nationality)
 ```
+The identification check revealed that two astronauts share the same ID number, while one name is associated with two different ID numbers. Therefore, both variables are used to identify individual astronauts. The dataset is reduced to one record per combination of identification number and name.
 
-#The identification check revealed that two astronauts share the same ID number, while one name is associated with two different ID numbers. Therefore, both variables are used to identify individual astronauts. The dataset is reduced to one record per combination of identification number and name.
+## 5.2. Consistency of Career-Level Variables
 
+Career-level variables are examined across mission records to verify their consistency within individual astronauts.
+
+```{r}
+#| label: career-level-consistency
+
+# Check the consistency of career-level variables
+astronauts_clean %>%
+    group_by(number, name) %>%
+    summarise(
+        n_total_missions = n_distinct(total_number_of_missions),
+        n_total_hours = n_distinct(total_hrs_sum),
+        n_total_eva_hours = n_distinct(total_eva_hrs),
+        .groups = "drop"
+    ) %>%
+    filter(
+        n_total_missions > 1 |
+        n_total_hours > 1 |
+        n_total_eva_hours > 1
+    )
+```
+```{r inspect-inconsistent-career-records}
+# Inspect the inconsistent mission records
+astronauts_clean %>%
+    filter(number == 454) %>%
+    select(name, mission_number, total_number_of_missions)
+```
+Total hours in space and total EVA hours are consistent
+across mission records within each astronaut identifier
+and name combination. Only one inconsistency is identified
+in the total number of missions, for Sunita Williams.
+Her second mission record contains the updated mission count.
+
+## 5.3. Preparing an Astronaut-Level Dataset
+
+The record with the highest mission number is retained
+for each astronaut. Age at selection is approximated
+by subtracting the year of birth from the year of selection.
 ```{r astronaut-level-data}
 # Create an astronaut-level dataset
 astronauts_individual <- astronauts_clean %>%
@@ -225,22 +268,11 @@ ggplot(astronauts_individual, aes(x = total_hrs_sum)) +
   ) +
   theme_minimal()
 ```
+The distribution of total hours in space is positively
+skewed. The mean is considerably higher than the median,
+indicating that some astronauts spent substantially
+more time in space than others.
 
-# Plot the distribution of total hours in space
-ggplot(astronauts_individual%>% filter(!is.na(sex)), aes(x = sex, y = total_hrs_sum, fill = sex)) +
- geom_boxplot() +
-  scale_fill_manual(values = c(
-    "female" = "#663399",
-    "male" = "#4169E1"
-  )) +
-  labs(
-    title = "Distribution of Total Hours in Space",
-    x = "Total hours in space",
-    y = "Number of astronauts"
-  ) +
-  theme_minimal() +
-  theme(legend.position = "none")
-  
 ## 6.3. Total Hours in Space by Sex
 
 A boxplot is used to explore differences in total hours 
@@ -306,3 +338,60 @@ ggplot(astronauts_individual,
   ) +
   theme_minimal()
 ```
+
+## 6.6. Selection Year and Total Hours in Space
+
+A scatterplot is used to explore the relationship between the year of astronaut selection and total time spent in space.
+
+```{r}
+#| label: selection-year-and-hours
+
+# Examine the relationship between selection year and total hours in space
+ggplot(astronauts_individual,
+       aes(x = year_of_selection, y = total_hrs_sum)) +
+    geom_point(color = "#53565B", alpha = 0.5) +
+    geom_smooth(method = "lm", color = "#C1440E") +
+    labs(
+        title = "Selection Year and Total Hours in Space",
+        x = "Year of selections",
+        y = "Total hours in space"
+    ) +
+    theme_minimal()
+```
+The plot suggests a positive relationship between the year of astronaut selection and total time spent in space. However, the substantial variability and the presence of extreme values indicate that selection year alone may not adequately explain differences in total hours spent in space.
+
+# 7. Research Questions and Hypotheses
+
+The aim of this analysis is to examine whether demographic
+and professional characteristics are associated with the
+total time astronauts spent in space.
+
+Based on the exploratory data analysis, four hypotheses
+are examined.
+
+## 7.1. Research Hypotheses
+
+**H1:** Total hours in space differ between female
+and male astronauts.
+
+**H2:** Total hours in space differ between astronauts
+with military and civilian backgrounds.
+
+**H3:** Age at selection is associated with total
+hours in space.
+
+**H4:** Year of selection is associated with total
+hours in space.
+
+## 7.2. Statistical Approach
+
+Linear regression models are used to examine the
+relationships between the selected predictors and
+total hours in space.
+
+Multiple linear regression is used to examine these
+relationships while controlling for the other predictors.
+
+Model assumptions are evaluated before drawing
+conclusions from the statistical results.
+
