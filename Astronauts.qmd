@@ -512,6 +512,14 @@ modelsummary(
   estimate = "{estimate}{stars} [{conf.low}, {conf.high}]",
   statistic = NULL,
   stars = TRUE,
+  coef_map = c(
+    "(Intercept)" = "Intercept",
+    "sexmale" = "Sex (male)",
+    "age_at_selection" = "Age at selection",
+    "military_civilianmilitary" = "Military background",
+    "year_of_selection" = "Year of selection"
+  ),
+  fmt = 2
 )
 ```
 
