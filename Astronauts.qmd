@@ -18,6 +18,7 @@ knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
 library(janitor)
 library(knitr)
+library(modelsummary)
 ```
 
 # 2. Import the dataset directly from the official TidyTuesday GitHub repository
@@ -395,3 +396,126 @@ relationships while controlling for the other predictors.
 Model assumptions are evaluated before drawing
 conclusions from the statistical results.
 
+# 8. Statistical Analysis
+
+Linear regression models are used to examine the
+relationship between astronaut characteristics and
+total hours spent in space.
+
+Two models are built and compared to evaluate whether
+additional predictors improve the explanatory power
+of the demographic model.
+
+## 8.1. Preparation for Statistical Modelling
+
+The consistency of the predictor variables is checked
+across mission records before fitting the regression
+models.
+
+```{r predictor-consistency}
+# Check the consistency of predictor variables
+astronauts_clean %>%
+  group_by(number, name) %>%
+  summarise(
+    n_sex = n_distinct(sex),
+    n_background = n_distinct(military_civilian),
+    n_birth_year = n_distinct(year_of_birth),
+    n_selection_year = n_distinct(year_of_selection),
+    .groups = "drop"
+  ) %>%
+  filter(
+    n_sex > 1 |
+    n_background > 1 |
+    n_birth_year > 1 |
+    n_selection_year > 1
+  )
+```
+All examined predictor variables are consistent across
+mission records within individual astronauts.
+No further data preparation is needed for these variables.
+
+## 8.2. Demographic Model
+
+The first linear regression model examines the
+relationship between sex, age at selection and
+total hours spent in space.
+
+```{r demographic-model}
+# Fit the demographic regression model
+model_demographic <- lm(
+  total_hrs_sum ~ sex + age_at_selection,
+  data = astronauts_individual
+)
+
+# Examine the model results
+summary(model_demographic)
+```
+
+The demographic model is statistically significant
+(F(2, 562) = 8.23, p < .001), but explains only 2.84%
+of the variance in total hours in space.
+
+Age at selection is negatively associated with total
+hours in space (b = -114.70, p < .001), while the
+difference between male and female astronauts is not
+statistically significant (b = 816.55, p = .090).
+
+The low explanatory power suggests that additional
+predictors may improve the model.
+
+## 8.3. Extended Model
+
+The second model extends the demographic model by
+including professional background and year of selection.
+
+```{r extended-model}
+# Fit the extended regression model
+model_extended <- lm(
+  total_hrs_sum ~ sex + age_at_selection +
+    military_civilian + year_of_selection,
+  data = astronauts_individual
+)
+
+# Examine the model results
+summary(model_extended)
+```
+
+The extended model is statistically significant
+(F(4, 560) = 23.63, p < .001) and explains 14.44%
+of the variance in total hours in space.
+
+Sex, age at selection and year of selection are
+statistically significant predictors. Professional
+background is not statistically significant (p = .568).
+
+Age at selection is negatively associated with total
+hours in space, while year of selection is positively
+associated with the outcome.
+
+Unlike in the demographic model, the difference
+between male and female astronauts is statistically
+significant after including the additional predictors.
+
+## 8.4. Model Comparison
+
+The two regression models are compared to examine
+whether professional background and year of selection
+improve model fit.
+
+```{r model-comparison}
+# Compare the regression models
+modelsummary(
+  list(
+    "Demographic Model" = model_demographic,
+    "Extended Model" = model_extended
+  ),
+  estimate = "{estimate}{stars} [{conf.low}, {conf.high}]",
+  statistic = NULL,
+  stars = TRUE,
+)
+```
+
+```{r nested-model-comparison}
+# Test whether the additional predictors improve model fit
+anova(model_demographic, model_extended)
+```
