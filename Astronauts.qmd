@@ -1,10 +1,16 @@
 ---
-title: "space_missions"
+title: "Determinants of Total Time Spent in Space"
+subtitle: "Statistical Analysis of the TidyTuesday Astronaut Database"
 author: "Katalin Kovacs"
-format: html
+format:
+  html:
+    output-file: index.html
+    toc: true
+    embed-resources: true
+    toc-depth: 3
+    theme: cosmo
+    code-fold: false
 editor: visual
-editor_options: 
-  chunk_output_type: console
 ---
 # 1. Setup
 
@@ -19,6 +25,8 @@ library(tidyverse)
 library(janitor)
 library(knitr)
 library(modelsummary)
+library(performance)
+library(see)
 ```
 
 # 2. Import the dataset directly from the official TidyTuesday GitHub repository
@@ -527,3 +535,228 @@ modelsummary(
 # Test whether the additional predictors improve model fit
 anova(model_demographic, model_extended)
 ```
+The extended model explains 14.44% of the variance
+in total hours in space, compared to 2.84% for the
+demographic model.
+
+The nested model comparison shows that adding
+professional background and year of selection
+significantly improves model fit
+(F(2, 560) = 37.95, p < .001).
+
+The extended model also has a higher adjusted R-squared
+and a lower residual standard error. Therefore, it is
+preferred for further analysis. However, a large
+proportion of the variance remains unexplained.
+
+Model assumptions are examined before drawing
+final conclusions.
+
+# 9. Model Diagnostics
+
+Model diagnostics are used to evaluate the assumptions
+of linear regression and the reliability of the
+statistical results.
+
+## 9.1. Model Assumptions and Residual Diagnostics
+
+The extended model is examined first because it
+provides a better fit than the demographic model.
+
+```{r extended-model-diagnostics}
+#| fig-width: 12
+#| fig-height: 10
+# Pre-landing checklist: check model assumptions
+check_model(model_extended)
+```
+
+The diagnostic plots indicate violations of several
+linear regression assumptions. The residuals are not
+normally distributed, and their variance is not constant.
+
+The predictive check also shows differences between
+the observed and model-predicted distributions.
+
+No substantial multicollinearity is detected, and
+no strongly influential observations are apparent
+in the diagnostic plot.
+
+A logarithmic transformation of the dependent variable
+is therefore considered to improve model assumptions.
+
+## 9.2. Logarithmic Transformation
+
+Due to the violations of model assumptions, a
+logarithmic transformation of total hours in space
+is applied.
+
+The same predictors are retained to examine whether
+the transformation improves model diagnostics.
+
+```{r log-transformed-model}
+# Fit the model using log-transformed total hours
+model_log <- lm(
+  log(total_hrs_sum) ~ sex + age_at_selection +
+    military_civilian + year_of_selection,
+  data = astronauts_individual
+)
+
+# Examine the transformed model
+summary(model_log)
+```
+
+## 9.3. Transformed Model Diagnostics
+
+The diagnostic plots are examined again to evaluate
+whether the logarithmic transformation improves
+the model assumptions.
+
+```{r log-model-diagnostics}
+#| fig-width: 12
+#| fig-height: 10
+
+# Repeat the pre-landing checklist
+check_model(model_log)
+```
+The logarithmic transformation improves the linearity,
+homogeneity of variance and normality of residuals.
+
+Although some deviations from normality remain,
+the residual diagnostics are more satisfactory
+than those of the original model.
+
+Multicollinearity remains low, and no strongly
+influential observations are apparent.
+
+## 9.4. Final Model Selection
+
+The log-transformed model is selected as the final
+model because its residual diagnostics are more
+satisfactory than those of the original model.
+
+The regression coefficients are converted into
+percentage differences to facilitate interpretation.
+
+```{r percentage-interpretation}
+# Convert regression coefficients into percentage differences
+(exp(coef(model_log)[-1]) - 1) * 100
+```
+
+The final model is statistically significant
+(F(4, 560) = 37.00, p < .001) and explains 20.91%
+of the variance in log-transformed total hours in space.
+
+Sex, age at selection and year of selection remain
+statistically significant predictors, while professional
+background is not statistically significant.
+
+Although the logarithmic transformation improves
+model diagnostics, some deviations from the regression
+assumptions remain. The results should therefore
+be interpreted with caution.
+
+After controlling for the other predictors, male astronauts
+have an estimated 89.56% higher geometric mean of total
+hours in space than female astronauts.
+
+Each additional year of age at selection is associated
+with an 8.95% decrease, while each additional calendar
+year of selection is associated with a 5.82% increase.
+
+The estimated difference between astronauts with military
+and civilian backgrounds is not statistically significant.
+
+# 10. Discussion and Conclusion
+
+## 10.1. Summary of Findings
+
+This analysis examined the relationship between astronaut
+characteristics and total time spent in space.
+
+The extended regression model provided a better fit than
+the demographic model. However, the diagnostic plots
+revealed violations of several linear regression assumptions.
+
+The logarithmic transformation improved the residual
+diagnostics and was therefore retained in the final model.
+
+Sex, age at selection and year of selection were
+statistically significant predictors, while professional
+background was not.
+
+The final model explained 20.91% of the variance in
+log-transformed total hours in space.
+
+## 10.2. Evaluation of Research Hypotheses
+
+The research hypotheses were evaluated based on the
+final log-transformed regression model, using a
+significance level of 0.05.
+
+| Hypothesis | Predictor | p-value | Result |
+|---|---|---|---|
+| H1 | Sex | .002 | Supported |
+| H2 | Professional background | .708 | Not supported |
+| H3 | Age at selection | < .001 | Supported |
+| H4 | Year of selection | < .001 | Supported |
+
+Three of the four research hypotheses were supported
+by the statistical analysis.
+
+The results suggest that demographic characteristics
+and the historical period of astronaut selection are
+associated with total time spent in space.
+
+## 10.3. Limitations and Conclusion
+
+Several limitations should be considered when
+interpreting the results.
+
+First, the observational nature of the dataset does
+not allow causal conclusions.
+
+Second, astronauts selected in different historical
+periods may have experienced different mission
+opportunities, technological developments and
+career lengths.
+
+Third, the dataset covers missions only up to 2019.
+Therefore, the recorded total hours may not represent
+the complete careers of all astronauts.
+
+Although the logarithmic transformation improved
+model diagnostics, some deviations from regression
+assumptions remained. Independence between astronauts
+was assumed but could not be fully verified.
+
+Finally, the relatively low explanatory power of the
+model suggests that other factors, such as mission
+type and mission duration, may contribute to differences
+in total hours spent in space.
+
+Overall, the analysis demonstrates that astronaut
+characteristics are associated with career outcomes,
+but they explain only part of the observed variability.
+
+As the hypotheses were formulated after exploratory
+data analysis, the findings should be considered
+exploratory rather than confirmatory.
+
+# 11. Reproducibility
+
+The dataset is imported directly from the official
+TidyTuesday GitHub repository.
+
+All data preparation, visualisations, statistical
+models and diagnostic procedures are documented
+in this Quarto file.
+
+The R session information is provided below to
+document the software environment and package
+versions used in the analysis.
+
+```{r session-information}
+# Mission control: check the R environment
+sessionInfo()
+```
+
